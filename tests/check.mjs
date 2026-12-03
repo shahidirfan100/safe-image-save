@@ -58,3 +58,8 @@ assert.deepEqual(pngSize('store-assets/promo-marquee-1400x560.png'), { width: 14
 assert.match(fs.readFileSync(path.join(root, 'store-assets/safe-image-save-logo.svg'), 'utf8'), /Safe Image Save logo/);
 
 console.log('Manifest, syntax, permission, and icon checks passed.');
+
+const workerSource = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+assert.match(workerSource, /Download requested:/u);
+assert.doesNotMatch(workerSource, /showStatus\(tabId, `Saved/u);
+assert.match(fs.readFileSync(path.join(root, 'popup/popup.html'), 'utf8'), /Recent download requests/u);

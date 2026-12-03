@@ -17,6 +17,7 @@ The extension has one focused interaction: right-click an image, choose Safe Ima
 - Other sites can block local pixel access. The extension reports that limit instead of downloading a mislabeled file; opening the image in a new tab may allow local conversion.
 - Choosing PNG, JPG, WebP, or AVIF for an animated GIF exports the first frame.
 - AVIF is capability-detected. If the browser does not return an AVIF blob, no file is downloaded.
+- A download request does not confirm a saved file; check your browser’s downloads for completion.
 - Very large images are refused before canvas conversion to avoid excessive memory use.
 - Browser internal pages and some protected pages do not allow injected conversion code.
 

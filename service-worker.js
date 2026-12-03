@@ -153,7 +153,7 @@ async function saveImage({ tabId, srcUrl, format }) {
       await writeSettings(nextSettings);
     }
 
-    await showStatus(tabId, `Saved ${filename}${result.isGif ? ' (first frame of animated GIF)' : ''}`, 'success');
+    await showStatus(tabId, `Download requested: ${filename}${result.isGif ? ' (first frame of animated GIF)' : ''}. Check browser downloads for completion.`, 'success');
   } catch (error) {
     const message = friendlyError(error);
     await showStatus(tabId, message, 'error');
@@ -255,7 +255,7 @@ async function blobToDataUrl(blob) {
 }
 
 async function showStatus(tabId, message, kind) {
-  await chrome.action.setBadgeText({ text: kind === 'success' ? 'OK' : '!' });
+  await chrome.action.setBadgeText({ text: kind === 'success' ? '↓' : '!' });
   await chrome.action.setBadgeBackgroundColor({ color: kind === 'success' ? '#22c55e' : '#ef4444' });
   await chrome.alarms.create(BADGE_CLEAR_ALARM, { delayInMinutes: 0.5 });
   try {
