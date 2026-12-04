@@ -57,7 +57,7 @@ historyEnabled.addEventListener('change', async () => {
 document.querySelector('#clear-history').addEventListener('click', async () => {
   await ready;
   settings.recentSaves = [];
-  await saveSettings('Recent saves cleared from this device.');
+  await saveSettings('Download history cleared from this device.');
   renderHistory();
 });
 
@@ -73,7 +73,7 @@ function renderHistory() {
     return;
   }
   if (!settings.recentSaves.length) {
-    historyList.innerHTML = '<div class="history-empty">Your recent saves will appear here.</div>';
+    historyList.innerHTML = '<div class="history-empty">Recent download requests will appear here.</div>';
     return;
   }
   historyList.replaceChildren(...settings.recentSaves.map((item) => {

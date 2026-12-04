@@ -1,0 +1,93 @@
+name: Extension checks
+
+on:
+  push:
+    branches:
+      - main
+      - fix/x-image-save-and-menu-lifecycle
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate extension
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Run unit and lifecycle checks
+        run: npm test
+
+      - name: Check manifest, syntax, permissions, and assets
+        run: npm run check
+      - name: Fetch pinned browser test tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          tools="$(mktemp -d /tmp/jsonfmt-tools.XXXXXX)"
+          chmod 755 "$tools"
+          echo "JSONFMT_TEST_TOOLS=$tools" >> "$GITHUB_ENV"
+          cd "$tools"
+          curl --fail --silent --show-error --location --retry 2 'https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/linux64/chrome-linux64.zip' -o chrome.zip
+          unzip -q chrome.zip
+          curl --fail --silent --show-error --location --retry 2 'https://packages.microsoft.com/repos/edge/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_158.0.4370.45-1_amd64.deb' -o edge.deb
+          echo 'cff51a8f3f86515ac406aa0fdd59cf74bd35b4e5a497fd40fdd8df92fa34f91c  edge.deb' | sha256sum -c
+          dpkg-deb -x edge.deb edge
+          chmod -R a+rX edge
+      - name: Test without network in disposable browser profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_dir="$(dirname "$(dirname "$(realpath "$(command -v node)")")")"
+          tools="$JSONFMT_TEST_TOOLS"
+          staged="$(mktemp -d /tmp/jsonfmt-source.XXXXXX)"
+          chmod 755 "$staged"
+          package="$RUNNER_TEMP/safe-image-save-0.1.4.zip"
+          zip -qr "$package" manifest.json service-worker.js icons popup shared about.html about.css privacy-policy.html
+          unzip -t "$package"
+          unzip -q "$package" -d "$staged"
+          mkdir -p "$staged/tests"
+          cp tests/browser-image-save.cjs "$staged/tests/"
+          chmod -R a+rX "$staged"
+          cd /tmp
+          sandbox() {
+            local browser_dir="$1"; shift
+            timeout --kill-after=3s 55s sudo unshare --net -- \
+              prlimit --cpu=45 --nproc=350 --fsize=67108864 -- \
+              bwrap --unshare-all --share-net --uid 65534 --gid 65534 --cap-drop ALL --die-with-parent --new-session --clearenv \
+              --ro-bind /usr /usr --ro-bind /lib /lib --ro-bind /lib64 /lib64 \
+              --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
+              --ro-bind "$node_dir" /node-toolchain --ro-bind "$staged" /src \
+              --ro-bind "$browser_dir" /browser --dev /dev --proc /proc \
+              --size 134217728 --tmpfs /audit --dir /audit/home --dir /audit/tmp \
+              --setenv HOME /audit/home --setenv XDG_CONFIG_HOME /audit/home --setenv XDG_CACHE_HOME /audit/home \
+              --setenv SMOKE_SCREENSHOT 1 --setenv TMPDIR /audit/tmp --setenv PATH /node-toolchain/bin:/usr/bin --setenv LANG C.UTF-8 \
+              --chdir /src /node-toolchain/bin/node "$@"
+          }
+          rc=0
+          sandbox "$tools/chrome-linux64" tests/browser-image-save.cjs /browser/chrome || rc=1
+          sandbox "$tools/edge/opt/microsoft/msedge" tests/browser-image-save.cjs /browser/msedge || rc=1
+          exit "$rc"
+      - name: Upload the tested runtime package
+        uses: actions/upload-artifact@v4
+        with:
+          name: safe-image-save-review-package
+          path: ${{ runner.temp }}/safe-image-save-*.zip
+          if-no-files-found: error
