@@ -60,7 +60,7 @@ jobs:
           staged="$(mktemp -d /tmp/jsonfmt-source.XXXXXX)"
           chmod 755 "$staged"
           package="$RUNNER_TEMP/safe-image-save-0.1.4.zip"
-          zip -qr "$package" manifest.json service-worker.js icons popup shared about.html privacy-policy.html
+          zip -qr "$package" manifest.json service-worker.js icons popup shared about.html about.css privacy-policy.html
           unzip -t "$package"
           unzip -q "$package" -d "$staged"
           mkdir -p "$staged/tests"

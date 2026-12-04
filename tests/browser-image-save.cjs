@@ -57,6 +57,7 @@ async function main() {
   };
   await until(()=>evaluate('document.querySelector("#extension-version")?.textContent === "0.1.4" && document.querySelector("img")?.naturalWidth > 0'));
   assert.equal(await evaluate('chrome.permissions.contains({origins:["https://pbs.twimg.com/*"]})'),false);
+  assert.equal(await evaluate('fetch(chrome.runtime.getURL("about.css")).then(r=>r.ok)'),true);
   const results=await evaluate(`(async () => {
     const {convertImageInPage}=await import(chrome.runtime.getURL('shared/image-converter.js'));
     const c=document.createElement('canvas'); c.width=8;c.height=6;
