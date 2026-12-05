@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: extension-checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   validate:
@@ -59,7 +59,8 @@ jobs:
           tools="$JSONFMT_TEST_TOOLS"
           staged="$(mktemp -d /tmp/jsonfmt-source.XXXXXX)"
           chmod 755 "$staged"
-          package="$RUNNER_TEMP/safe-image-save-0.1.4.zip"
+          version="$(node -p 'require("./manifest.json").version')"
+          package="$RUNNER_TEMP/safe-image-save-$version.zip"
           zip -qr "$package" manifest.json service-worker.js icons popup shared about.html about.css privacy-policy.html
           unzip -t "$package"
           unzip -q "$package" -d "$staged"
@@ -91,3 +92,157 @@ jobs:
           name: safe-image-save-review-package
           path: ${{ runner.temp }}/safe-image-save-*.zip
           if-no-files-found: error
+
+  publish-tested-github-release:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    concurrency:
+      group: github-release-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: safe-image-save-review-package
+          path: ${{ runner.temp }}/tested-release
+      - name: Verify and publish the tested installable ZIP to GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          MANIFEST: manifest.json
+          STEM: safe-image-save
+          TITLE: "Safe Image Save"
+          FLOOR: "0.1.4"
+          LICENSES: ""
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import stat
+          import subprocess
+          import zipfile
+          from pathlib import Path, PurePosixPath
+          
+          def confirm(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+          
+          def version_info(manifest):
+              value = manifest.get("version")
+              confirm(isinstance(value, str), "Missing manifest version")
+              confirm(bool(re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", value)), "Use a three-part numeric extension version")
+              parts = tuple(map(int, value.split(".")))
+              confirm(all(part <= 65535 for part in parts), "Extension version component exceeds 65535")
+              return parts, value
+          
+          repo = os.environ["GH_REPO"]
+          sha = os.environ["GITHUB_SHA"]
+          base = os.environ["BEFORE"]
+          manifest_path = os.environ["MANIFEST"]
+          confirm(bool(re.fullmatch(r"[a-f0-9]{40}", sha)), "Unexpected release SHA")
+          confirm(bool(re.fullmatch(r"[a-f0-9]{40}", base)) and base != "0" * 40, "No previous main commit; refusing automatic release")
+          old_manifest = json.loads(subprocess.check_output(["git", "show", f"{base}:{manifest_path}"]))
+          main_manifest = json.loads(Path(manifest_path).read_bytes())
+          before, _ = version_info(old_manifest)
+          current, version = version_info(main_manifest)
+          if current == before:
+              print("No manifest version bump; no GitHub release.")
+              raise SystemExit(0)
+          confirm(current > before, "Manifest version decreased")
+          confirm(current > tuple(map(int, os.environ["FLOOR"].split("."))), "Version does not exceed the verified baseline")
+          confirm(main_manifest.get("manifest_version") == 3, "Expected Manifest V3")
+          
+          directory = Path(os.environ["RUNNER_TEMP"]) / "tested-release"
+          packages = list(directory.glob("*.zip"))
+          asset = directory / f'{os.environ["STEM"]}-{version}.zip'
+          confirm(packages == [asset], "Expected exactly one tested ZIP for the current version")
+          confirm(asset.stat().st_size <= 64 * 1024 * 1024, "Unexpected tested ZIP size")
+          with zipfile.ZipFile(asset) as package:
+              files = package.infolist()
+              names = [item.filename for item in files]
+              confirm(len(names) == len(set(names)) and "manifest.json" in names, "Invalid manifest location or duplicate archive names")
+              confirm(sum(item.file_size for item in files) <= 256 * 1024 * 1024, "Unexpected archive expansion")
+              for item in files:
+                  path = item.filename.rstrip("/")
+                  parts = PurePosixPath(path).parts
+                  confirm(bool(parts) and path == "/".join(parts) and not path.startswith("/") and not re.search(r"[:\\]", path) and not any(x in {".", "..", ".git", ".github", "tests", "node_modules", "__MACOSX"} for x in parts), "Unsafe or development ZIP entry")
+                  confirm(not stat.S_ISLNK(item.external_attr >> 16), "Symlinks are not allowed")
+                  base_name = parts[-1].lower()
+                  confirm(not re.match(r"^(roadmap|plan|testing|audit)([.\-_]|$)", base_name), "Development documents are not allowed")
+              confirm(package.testzip() is None, "ZIP integrity failed")
+              manifest = json.loads(package.read("manifest.json"))
+              confirm(manifest.get("manifest_version") == 3 and version_info(manifest)[1] == version and "update_url" not in manifest, "Tested ZIP manifest does not match")
+              for required in os.environ.get("LICENSES", "").split():
+                  confirm(required in names, f"Missing required notice: {required}")
+          
+          def gh(*args, optional=False):
+              result = subprocess.run(["gh", *args], text=True, capture_output=True, check=False)
+              if result.returncode:
+                  if optional and re.search(r"HTTP (404|422)\b", result.stderr):
+                      return None
+                  raise SystemExit(f"GitHub command failed: {result.stderr.strip()}")
+              return result.stdout
+          
+          def api(path, optional=False):
+              result = gh("api", f"repos/{repo}/{path}", optional=optional)
+              return None if result is None else json.loads(result)
+          
+          for page in json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100")):
+              for release in page:
+                  if release["draft"] or release["prerelease"]:
+                      continue
+                  match = re.fullmatch(r"v?([0-9]+\.[0-9]+\.[0-9]+)", release["tag_name"])
+                  if match and tuple(map(int, match.group(1).split("."))) > current:
+                      raise SystemExit("Refusing to release below an existing stable release")
+          
+          tag = f"v{version}"
+          digest = f"sha256:{hashlib.sha256(asset.read_bytes()).hexdigest()}"
+          
+          def asset_matches(release):
+              return any(row["name"] == asset.name and row["state"] == "uploaded" and row.get("digest") == digest for row in release["assets"])
+          
+          def assert_current():
+              confirm(api("commits/main")["sha"] == sha, "Main moved after this run started; no release")
+          
+          existing = api(f"releases/tags/{tag}", optional=True)
+          ref = api(f"git/ref/tags/{tag}", optional=True)
+          if existing is not None:
+              confirm(not existing["draft"] and not existing["prerelease"] and ref is not None and api(f"commits/{tag}")["sha"] == sha, "Existing release points elsewhere; left unchanged")
+              confirm(asset_matches(existing), "Existing release asset differs; left unchanged")
+              print(f"{tag} was already published with the matching asset.")
+              raise SystemExit(0)
+          
+          alternate = api(f"git/ref/tags/{version}", optional=True)
+          confirm(alternate is None, "A matching unprefixed tag already exists; not creating a duplicate")
+          if ref is not None:
+              confirm(api(f"commits/{tag}")["sha"] == sha, "Existing tag points elsewhere; left unchanged")
+          assert_current()
+          drafts = [release for page in json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100")) for release in page if release["draft"] and release["tag_name"] == tag]
+          confirm(len(drafts) <= 1, "Multiple release drafts found; left unchanged")
+          if drafts:
+              draft = drafts[0]
+              confirm(draft.get("target_commitish") == sha and asset_matches(draft), "Existing draft differs; left unchanged")
+          else:
+              args = ["release", "create", tag, str(asset), "--draft", "--target", sha, "--title", f'{os.environ["TITLE"]} {version}', "--notes", f"Installable extension ZIP verified by the package checks in {os.environ['GITHUB_SERVER_URL']}/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}."]
+              if ref is not None:
+                  args.append("--verify-tag")
+              gh(*args)
+              release_id = json.loads(gh("release", "view", tag, "--json", "databaseId"))["databaseId"]
+              draft = api(f"releases/{release_id}")
+              confirm(draft["draft"] and draft.get("target_commitish") == sha and asset_matches(draft), "Draft upload did not verify; left unpublished")
+          assert_current()
+          gh("release", "edit", tag, "--draft=false")
+          live = api(f"releases/tags/{tag}")
+          confirm(not live["draft"] and not live["prerelease"] and api(f"commits/{tag}")["sha"] == sha and asset_matches(live), "Published release did not verify")
+          print(live["html_url"])
+          PY
