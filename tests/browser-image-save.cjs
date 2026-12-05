@@ -55,7 +55,8 @@ async function main() {
     if(r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   };
-  await until(()=>evaluate('document.querySelector("#extension-version")?.textContent === "0.1.4" && document.querySelector("img")?.naturalWidth > 0'));
+  const packagedVersion = require('../manifest.json').version;
+  await until(()=>evaluate('document.querySelector("#extension-version")?.textContent === '+JSON.stringify(packagedVersion)+' && document.querySelector("img")?.naturalWidth > 0'));
   assert.equal(await evaluate('chrome.permissions.contains({origins:["https://pbs.twimg.com/*"]})'),false);
   assert.equal(await evaluate('fetch(chrome.runtime.getURL("about.css")).then(r=>r.ok)'),true);
   const results=await evaluate(`(async () => {
