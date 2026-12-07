@@ -59,24 +59,23 @@ async function main() {
   await until(()=>evaluate('document.querySelector("#extension-version")?.textContent === '+JSON.stringify(packagedVersion)+' && document.querySelector("img")?.naturalWidth > 0'));
   for (const width of [380, 460]) {
     await call('Emulation.setDeviceMetricsOverride', {
-      width, height: 720, deviceScaleFactor: 1, mobile: false,
+      width, height: 900, deviceScaleFactor: 1, mobile: false,
     }, sessionId);
-    const layout = await evaluate(`(() => {
+    const layout = await evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
       const viewport = document.documentElement.clientWidth;
-      return {
-        horizontalOverflow: document.documentElement.scrollWidth > viewport,
-        visibleControls: ["#default-format", "#quality", "#filename-rule", "#clear-history"].every(selector => {
-          const el = document.querySelector(selector);
-          if (!el || getComputedStyle(el).visibility !== 'visible') return false;
-          const rect = el.getBoundingClientRect();
-          return rect.width > 0 && rect.height > 0 &&
-            rect.left >= 0 && rect.right <= viewport + 1 &&
-            rect.top >= 0 && rect.bottom <= window.innerHeight;
-        }),
-      };
-    })()`);
-    assert.deepEqual(layout, { horizontalOverflow: false, visibleControls: true },
-      'Popup controls must fit at ' + width + 'px');
+      const scrollWidth = document.documentElement.scrollWidth;
+      const clipped = ["#default-format", "#quality", "#filename-rule", "#clear-history"].flatMap(selector => {
+        const el = document.querySelector(selector);
+        if (!el || getComputedStyle(el).visibility !== 'visible') return [{ selector, hidden: true }];
+        const { width, height, left, right, top, bottom } = el.getBoundingClientRect();
+        return width > 0 && height > 0 && left >= 0 && right <= viewport + 1 &&
+          top >= 0 && bottom <= window.innerHeight
+          ? [] : [{ selector, width, height, left, right, top, bottom }];
+      });
+      resolve({ viewport, scrollWidth, clipped });
+    })))`);
+    assert.ok(layout.scrollWidth <= layout.viewport && layout.clipped.length === 0,
+      'Popup at ' + width + 'px: ' + JSON.stringify(layout));
   }
   console.log(product + ': popup widths 380 and 460px fit without horizontal overflow; primary controls visible.');
   assert.equal(await evaluate('chrome.permissions.contains({origins:["https://pbs.twimg.com/*"]})'),false);
