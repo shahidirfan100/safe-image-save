@@ -57,6 +57,28 @@ async function main() {
   };
   const packagedVersion = require('../manifest.json').version;
   await until(()=>evaluate('document.querySelector("#extension-version")?.textContent === '+JSON.stringify(packagedVersion)+' && document.querySelector("img")?.naturalWidth > 0'));
+  for (const width of [380, 460]) {
+    await call('Emulation.setDeviceMetricsOverride', {
+      width, height: 720, deviceScaleFactor: 1, mobile: false,
+    }, sessionId);
+    const layout = await evaluate(`(() => {
+      const viewport = document.documentElement.clientWidth;
+      return {
+        horizontalOverflow: document.documentElement.scrollWidth > viewport,
+        visibleControls: ["#default-format", "#quality", "#filename-rule", "#clear-history"].every(selector => {
+          const el = document.querySelector(selector);
+          if (!el || getComputedStyle(el).visibility !== 'visible') return false;
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 &&
+            rect.left >= 0 && rect.right <= viewport + 1 &&
+            rect.top >= 0 && rect.bottom <= window.innerHeight;
+        }),
+      };
+    })()`);
+    assert.deepEqual(layout, { horizontalOverflow: false, visibleControls: true },
+      'Popup controls must fit at ' + width + 'px');
+  }
+  console.log(product + ': popup widths 380 and 460px fit without horizontal overflow; primary controls visible.');
   assert.equal(await evaluate('chrome.permissions.contains({origins:["https://pbs.twimg.com/*"]})'),false);
   assert.equal(await evaluate('fetch(chrome.runtime.getURL("about.css")).then(r=>r.ok)'),true);
   const results=await evaluate(`(async () => {
