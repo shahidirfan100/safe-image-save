@@ -11,8 +11,6 @@ export const FORMATS = {
   avif: { label: 'AVIF', extension: 'avif', mime: 'image/avif', lossy: true }
 };
 
-export const FORMAT_ORDER = ['png', 'jpg', 'webp', 'avif'];
-
 export const DEFAULT_SETTINGS = {
   defaultFormat: 'png',
   quality: 0.9,

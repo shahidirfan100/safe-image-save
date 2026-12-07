@@ -57,6 +57,27 @@ async function main() {
   };
   const packagedVersion = require('../manifest.json').version;
   await until(()=>evaluate('document.querySelector("#extension-version")?.textContent === '+JSON.stringify(packagedVersion)+' && document.querySelector("img")?.naturalWidth > 0'));
+  for (const width of [380, 460]) {
+    await call('Emulation.setDeviceMetricsOverride', {
+      width, height: 900, deviceScaleFactor: 1, mobile: false,
+    }, sessionId);
+    const layout = await evaluate(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const viewport = document.documentElement.clientWidth;
+      const scrollWidth = document.documentElement.scrollWidth;
+      const clipped = ["#default-format", "#quality", "#filename-rule", "#clear-history"].flatMap(selector => {
+        const el = document.querySelector(selector);
+        if (!el || getComputedStyle(el).visibility !== 'visible') return [{ selector, hidden: true }];
+        const { width, height, left, right, top, bottom } = el.getBoundingClientRect();
+        return width > 0 && height > 0 && left >= 0 && right <= viewport + 1 &&
+          top >= 0 && bottom <= window.innerHeight
+          ? [] : [{ selector, width, height, left, right, top, bottom }];
+      });
+      resolve({ viewport, scrollWidth, clipped });
+    })))`);
+    assert.ok(layout.scrollWidth <= layout.viewport && layout.clipped.length === 0,
+      'Popup at ' + width + 'px: ' + JSON.stringify(layout));
+  }
+  console.log(product + ': popup widths 380 and 460px fit without horizontal overflow; primary controls visible.');
   assert.equal(await evaluate('chrome.permissions.contains({origins:["https://pbs.twimg.com/*"]})'),false);
   assert.equal(await evaluate('fetch(chrome.runtime.getURL("about.css")).then(r=>r.ok)'),true);
   const results=await evaluate(`(async () => {
