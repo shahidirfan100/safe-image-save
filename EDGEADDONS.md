@@ -46,7 +46,8 @@ These use 20 words total, keep each phrase under 30 characters, and stay within 
 - For X images, optional access to `pbs.twimg.com` is requested only after an image is selected; the request omits cookies and the page referrer.
 - It does not sell data, use analytics, inject affiliate links, or run a remote conversion service.
 - Users can turn local history off or clear it from the extension popup.
-- A public privacy-policy URL is required before submission.
+- [Privacy policy](https://github.com/shahidirfan100/safe-image-save/blob/main/PRIVACY.md)
+- Shahid Irfan maintains the extension. [Report an issue](https://github.com/shahidirfan100/safe-image-save/issues).
 
 ## Permission explanations
 

@@ -12,4 +12,4 @@ The extension stores your preferences and, when enabled, a small list of recent 
 
 The extension does not run an always-on content script and does not scan pages in the background. It acts after an explicit image right-click action. Some protected images on other sites cannot be read into a local canvas; those conversions are refused rather than sent elsewhere.
 
-The public source repository is https://github.com/shahidirfan100/safe-image-save. A support contact will be added before public release.
+The public source repository is https://github.com/shahidirfan100/safe-image-save. Shahid Irfan maintains Safe Image Save. [Report an issue](https://github.com/shahidirfan100/safe-image-save/issues). The tracker is public. Omit private images, personal details and private URLs.
