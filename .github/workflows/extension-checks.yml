@@ -23,10 +23,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
@@ -87,7 +87,7 @@ jobs:
           sandbox "$tools/edge/opt/microsoft/msedge" tests/browser-image-save.cjs /browser/msedge || rc=1
           exit "$rc"
       - name: Upload the tested runtime package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: safe-image-save-review-package
           path: ${{ runner.temp }}/safe-image-save-*.zip

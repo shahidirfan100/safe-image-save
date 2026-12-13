@@ -24,6 +24,6 @@ The extension has one focused interaction: right-click an image, choose Safe Ima
 ## Before public release
 
 - The public source repository URL is configured in `shared/constants.js` and linked from the popup.
-- Add the final privacy-policy URL and publisher details to `CHROMEWEBSTORE.md`.
+- Verify the [privacy policy](https://github.com/shahidirfan100/safe-image-save/blob/main/PRIVACY.md) and [support link](https://github.com/shahidirfan100/safe-image-save/issues) in both listings.
 - Use the ready-to-upload files in `store-assets/` for the Web Store listing.
 - Run the manual browser smoke test in the release checklist.

@@ -79,9 +79,9 @@ The extension processes the image explicitly selected by the user and the option
 
 ## Privacy Policy
 
-**Privacy Policy URL** [REQUIRED]
+**Privacy policy**
 
-Add the public privacy-policy URL before store submission.
+https://github.com/shahidirfan100/safe-image-save/blob/main/PRIVACY.md
 
 ## Distribution
 
@@ -90,18 +90,17 @@ Add the public privacy-policy URL before store submission.
 
 ## Developer Info
 
-**Publisher Name** [REQUIRED]
+**Publisher name**
 
-Add publisher name before submission.
+Shahid Irfan
 
-**Contact Email** [REQUIRED]
+**Account contact**
 
-Add support email before submission.
+Use the verified publisher email in the developer dashboard.
 
-**Support URL / Email** [RECOMMENDED]
+**Support**
 
-Public source repository: https://github.com/shahidirfan100/safe-image-save
-Add the final support issue tracker or email before submission.
+https://github.com/shahidirfan100/safe-image-save/issues
 
 ## Version History
 
@@ -119,4 +118,4 @@ Add the final support issue tracker or email before submission.
 - Other sites may prevent local image conversion. X image conversion asks for optional `pbs.twimg.com` access on the user's first selected image.
 - AVIF is enabled only when the browser returns an actual AVIF blob.
 - Exporting an animated GIF to another format saves the first frame.
-- A public privacy-policy URL, publisher identity, support contact, dashboard listing entry, and final screenshot upload remain manual release steps.
+- Check the verified contact email, listing details and screenshots in the store dashboard.
